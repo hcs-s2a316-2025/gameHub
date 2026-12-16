@@ -75,7 +75,7 @@ let msgT;function say(s,ms){$('msg').textContent=s;$('msg').classList.remove('hi
 /* ---- 保存（譜面は localStorage、音源は IndexedDB） ---- */
 function drafts(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(KEY))try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.id&&Array.isArray(d.notes))o[d.id]=d}catch(e){}}}catch(e){}return o}
 const plain=c=>({id:c.id,key:c.key,revs:c.revs,pub:c.pub,title:c.title,file:c.file,dur:c.dur,notes:c.notes,flags:c.flags});
-function save(){if(!cur)return;cur.dirty=true;try{localStorage.setItem(KEY+cur.id,JSON.stringify(plain(cur)));$('saved').textContent='このブラウザに自動保存しました'}catch(e){$('saved').textContent='⚠ 自動保存できません。閉じる前に公開してください'}$('del').disabled=false;list()}
+function save(){if(!cur)return;cur.dirty=true;try{const v=JSON.stringify(plain(cur));localStorage.setItem(KEY+cur.id,v);cur.last=v;$('saved').textContent='このブラウザに自動保存しました'}catch(e){$('saved').textContent='⚠ 自動保存できません。閉じる前に公開してください'}$('del').disabled=false;list()}
 let dbp;function db(){return dbp||(dbp=new Promise((ok,ng)=>{const q=indexedDB.open('tg_editor',1);q.onupgradeneeded=()=>q.result.createObjectStore('audio');q.onsuccess=()=>ok(q.result);q.onerror=()=>ng(q.error)}))}
 async function dbDo(mode,f){const d=await db();return new Promise((ok,ng)=>{const t=d.transaction('audio',mode),q=f(t.objectStore('audio'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ng(t.error)})}
 const getAudio=id=>dbDo('readonly',s=>s.get(id)).catch(()=>null);
@@ -85,12 +85,21 @@ const same=(d,b)=>b&&d.title===b.title&&!(d.flags||[]).length&&JSON.stringify(pa
 {const d=drafts();BASE.forEach(b=>{if(d[b.id]&&same(d[b.id],b))try{localStorage.removeItem(KEY+b.id)}catch(e){}})}
 
 /* ---- 曲の一覧と読みこみ ---- */
+/* 別のタブで同じ曲が変わっていたら、新しいほうに合わせる（古い譜面で上書きしないため） */
+let exBusy=false;const stored=id=>{try{return localStorage.getItem(KEY+id)}catch(e){return undefined}};
+function sync(){if(!cur)return;let v=stored(cur.id);if(v===undefined||v===cur.last)return;
+if(v===null&&cur.key){const o=Object.values(drafts()).find(a=>a.key===cur.key);if(o){cur.id=o.id;v=stored(o.id)}}
+if(v===null){cur.last=null;cur.dirty=false;$('del').disabled=true;list();return}
+let d;try{d=JSON.parse(v)}catch(e){return}drag=null;sel.clear();undo=[];redo=[];const changed=JSON.stringify([d.notes,d.flags])!==snap();
+Object.assign(cur,d,{last:v,dirty:true});if(document.activeElement!==$('title'))$('title').value=cur.title;$('del').disabled=false;list();ui();if(changed)say('別のタブで変わった譜面に合わせました')}
+addEventListener('storage',e=>{if(e.key&&!e.key.startsWith(KEY))return;sync();list();if($('ex').open&&!exBusy)prepare()});
+addEventListener('focus',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 function list(){const d=drafts(),s=$('song');s.innerHTML='';const o=(v,t)=>{const e=document.createElement('option');e.value=v;e.textContent=t;s.appendChild(e)};
 o('','曲をえらぶ…');BASE.forEach(b=>o(b.id,(d[b.id]?d[b.id].title+'（編集中）':b.title)));Object.values(d).filter(a=>!BASE.some(b=>b.id==a.id)).forEach(a=>o(a.id,a.title+'（下書き）'));s.value=cur?cur.id:''}
 function newId(){const u=new Set([...BASE.map(b=>b.id),...Object.keys(drafts())]);let n=1;while(u.has('s'+n))n++;return's'+n}
 async function openSong(id){stop();const no=++loadNo,b=BASE.find(a=>a.id==id),d=drafts()[id],src=d||b;if(!src)return;
 const ob=a=>Array.isArray(a)?{t:a[0],d:a[1],p:a[2]}:{...a};
-cur={id,title:src.title,file:src.file||id+'.mp3',dur:src.dur,notes:src.notes.map(ob),flags:(src.flags||[]).map(ob),dirty:!!d,pub:!!b||!!(d&&d.pub),key:src.key||(b?undefined:newKey()),revs:d&&d.revs||(b?[hash(b)]:[])};
+cur={id,last:stored(id),title:src.title,file:src.file||id+'.mp3',dur:src.dur,notes:src.notes.map(ob),flags:(src.flags||[]).map(ob),dirty:!!d,pub:!!b||!!(d&&d.pub),key:src.key||(b?undefined:newKey()),revs:d&&d.revs||(b?[hash(b)]:[])};
 blob=pcm=peaks=null;sel.clear();undo=[];redo=[];view=-50/pps;$('title').value=cur.title;$('title').disabled=false;$('del').disabled=!d;$('saved').textContent='';$('empty').classList.add('hid');list();ui();
 let bl=await getAudio(id);if(!bl&&b){try{const r=await fetch('music/'+cur.file);if(r.ok)bl=await r.blob()}catch(e){}}
 if(no!=loadNo)return;
@@ -107,7 +116,7 @@ if(Math.abs(p.dur-old)>.2){say('曲の長さが違います（この曲は'+old.
 await setAudio(f,no);dbDo('readwrite',s=>s.put(f,id)).catch(()=>{});ui();return}
 stop();const no=++loadNo;say('読みこみ中…',20000);const keep=cur;const ext=(f.name.match(/\.(mp3|m4a|wav|ogg)$/i)||[,'mp3'])[1].toLowerCase(),id=newId();
 let p;try{p=await decode(f)}catch(e){say('このファイルは音源として読めませんでした。MP3をえらんでください',6000);return}
-if(no!=loadNo)return;cur={id,title:f.name.replace(/\.[^.]+$/,'').slice(0,60),file:id+'.'+ext,dur:p.dur,notes:[],flags:[],key:newKey(),revs:[]};sel.clear();undo=[];redo=[];view=-50/pps;$('title').value=cur.title;$('title').disabled=false;$('empty').classList.add('hid');
+if(no!=loadNo)return;cur={id,title:f.name.replace(/\.[^.]+$/,'').slice(0,60),file:id+'.'+ext,dur:p.dur,notes:[],flags:[],key:newKey(),revs:[],last:null};sel.clear();undo=[];redo=[];view=-50/pps;$('title').value=cur.title;$('title').disabled=false;$('empty').classList.add('hid');
 await setAudio(f,no);save();ui();
 try{await dbDo('readwrite',s=>s.put(f,id));say(f.size>25e6?'読みこみました。25MBを超えるファイルはGitHubの画面から上げられないので、小さくしてください':'読みこみました。Enterで再生し、スペースでフラグを立てます',f.size>25e6?9000:5000)}catch(e){say('読みこみました。音源はブラウザに保存できないので、次に開くときは選び直してください',7000)}}
 $('song').onchange=e=>{if(e.target.value){picking='new';$('add').textContent='自分の曲を入れる';openSong(e.target.value)}else list()};
@@ -258,7 +267,7 @@ const chosen=()=>plan?plan.items.filter(t=>t.c.checked):[];
 function files(){const c=chosen();$('exGo').disabled=!c.length;$('exFiles').textContent='';if(c.length)['songs.js',...c.filter(t=>t.need).map(t=>t.file)].forEach(n=>{const e=document.createElement('code');e.textContent=n;$('exFiles').append(e)})}
 /* 番号がほかの人の曲とぶつかったときは、自分の下書きの番号を変える */
 async function renumber(t){const old=t.a.id;if(t.id==old)return;const s=await getAudio(old)||t.au;t.a.id=t.id;t.a.file=t.file;if(s)try{await dbDo('readwrite',o=>o.put(s,t.id))}catch(e){}
-try{localStorage.setItem(KEY+t.id,JSON.stringify(t.a));localStorage.removeItem(KEY+old);dbDo('readwrite',o=>o.delete(old)).catch(()=>{})}catch(e){}if(cur&&cur.id==old){cur.id=t.id;cur.file=t.file}}
+try{localStorage.setItem(KEY+t.id,JSON.stringify(t.a));localStorage.removeItem(KEY+old);dbDo('readwrite',o=>o.delete(old)).catch(()=>{})}catch(e){}if(cur&&cur.id==old){cur.id=t.id;cur.file=t.file;cur.last=stored(t.id)}}
 async function folder(){let h=null;try{h=await dbDo('readonly',s=>s.get('#folder'))}catch(e){}
 if(h)try{if(await h.requestPermission({mode:'readwrite'})=='granted'){for await(const k of h.keys())break;return h}}catch(e){}
 h=await showDirectoryPicker({id:'tgmusic',mode:'readwrite'});dbDo('readwrite',s=>s.put(h,'#folder')).catch(()=>{});return h}
@@ -268,14 +277,16 @@ async function writeOut(dir,out){for(const[b,n]of out){if(dir){const w=await(awa
 $('exLink').href=UP;const canDir='showDirectoryPicker'in window;
 $('exHow').textContent=canDir?'最初に保存先のフォルダを聞かれます。手元のゲームの music フォルダか、新しく作ったフォルダをえらんでください。次からは同じ場所に上書きします。':'ファイルはダウンロードされます。名前が songs (1).js のようになったら、songs.js に直してから上げてください。';
 $('exGo').onclick=async()=>{const c=chosen();if(!c.length)return;if(Date.now()-plan.at>120000){await prepare();if(plan)exSay('時間がたったので、最新の一覧を確認し直しました。もう一度えらんで押してください。');return}
-$('exGo').disabled=true;const P=plan;try{const dir=canDir?await folder():null;for(const t of c)await renumber(t);
+$('exGo').disabled=true;exBusy=true;const P=plan;try{const dir=canDir?await folder():null;for(const t of c)await renumber(t);
 const m=new Map(P.L.songs.map(o=>[o.id,o]));c.forEach(t=>m.set(t.id,{id:t.id,...(t.a.key?{key:t.a.key}:{}),title:t.a.title,dur:t.a.dur,file:t.file,notes:pack(t.a.notes.map(n=>({...n})))}));
 const out=c.filter(t=>t.need).map(t=>[t.au,t.file]);out.push([songsFile([...m.values()]),'songs.js']);await writeOut(dir,out);
-for(const t of c){t.a.revs=[...(t.a.revs||[]),t.h].slice(-20);if(cur&&cur.id==t.id)cur.revs=t.a.revs;try{localStorage.setItem(KEY+t.id,JSON.stringify(t.a))}catch(e){}}
+for(const t of c){t.a.revs=[...(t.a.revs||[]),t.h].slice(-20);if(cur&&cur.id==t.id)cur.revs=t.a.revs;try{localStorage.setItem(KEY+t.id,JSON.stringify(t.a))}catch(e){}if(cur&&cur.id==t.id)cur.last=stored(t.id)}
 list();files();const g=window.open(UP,'_blank');if(g)g.opener=null;exSay((dir?'「'+dir.name+'」フォルダに保存しました。':'ダウンロードしました。')+(g?'':'下の青い文字からGitHubの画面を開いてください。')+' まだ公開は終わっていません。2と3を続けてください。')}
-catch(e){if(e.name=='AbortError')exSay('保存先がえらばれなかったので、中止しました。');else{console.error(e);exSay('保存できませんでした：'+e.message,true)}$('exGo').disabled=false}};
+catch(e){if(e.name=='AbortError')exSay('保存先がえらばれなかったので、中止しました。');else{console.error(e);exSay('保存できませんでした：'+e.message,true)}$('exGo').disabled=false}finally{exBusy=false}};
 $('export').onclick=()=>{stop();$('ex').showModal();prepare()};
-$('exClose').onclick=()=>{planNo++;$('ex').close()};
+$('exClose').onclick=()=>$('ex').close();$('ex').onclose=()=>{planNo++;unfocus()};
+/* 閉じたあとボタンに戻った選択を外し、Enterで再生できるようにする */
+function unfocus(){const a=document.activeElement;if(a&&a!==document.body)a.blur()}
 
 /* ---- 公開中の曲をゲームから消す（音源ファイルはGitHubの画面で消してもらう） ---- */
 let kill=null,killNo=0;const rdSay=(t,w)=>{$('rdState').textContent=t;$('rdState').className=w?'warn':''};
@@ -292,6 +303,6 @@ $('rdUp').href=UP;$('rmv').onclick=()=>{const b=cur&&BASE.find(a=>a.id==cur.id);
 $('rdGo').onclick=async()=>{const k=kill;if(!k)return;if(Date.now()-k.at>120000){await prepKill(k.b);return}$('rdGo').disabled=true;
 try{const dir=canDir?await folder():null;await writeOut(dir,[[songsFile(k.L.songs.filter(a=>a!==k.m)),'songs.js']]);const g=window.open(UP,'_blank');if(g)g.opener=null;$('rdClose').textContent='閉じる';rdSay((dir?'「'+dir.name+'」フォルダに songs.js を保存しました。':'songs.js をダウンロードしました。名前が songs (1).js なら songs.js に直してください。')+' まだ消えていません。2を続けてください。')}
 catch(e){rdSay(e.name=='AbortError'?'保存先がえらばれなかったので、中止しました。':'保存できませんでした：'+e.message,e.name!='AbortError')}$('rdGo').disabled=false};
-$('rdClose').onclick=()=>$('rd').close();$('rd').onclose=()=>{killNo++;kill=null};
+$('rdClose').onclick=()=>$('rd').close();$('rd').onclose=()=>{killNo++;kill=null;unfocus()};
 list();ui();draw();
 </script></body></html>
