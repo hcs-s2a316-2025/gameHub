@@ -3,20 +3,20 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#1b0f2e;color:#fff;font:15px/1.5 "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
 body{display:flex;flex-direction:column;min-width:820px;user-select:none}
-header,.bar{display:flex;align-items:center;gap:10px;padding:9px 14px;flex-wrap:wrap}
+header,.bar{display:flex;align-items:center;gap:8px;padding:9px 14px;flex-wrap:wrap}
 header{background:#2a1550;border-bottom:1px solid #54318a}
 .bar{background:#231143}
-h1{font-size:18px;margin:0 8px 0 0;color:#ffd24a;white-space:nowrap}
-button,select,input[type=text]{font:inherit;color:#fff;background:#3f2370;border:1px solid #7550b0;border-radius:8px;padding:6px 12px;height:36px}
+h1{font-size:18px;margin:0 4px 0 0;color:#ffd24a;white-space:nowrap}
+button,select,input[type=text]{font:inherit;color:#fff;background:#3f2370;border:1px solid #7550b0;border-radius:8px;padding:6px 10px;height:36px}
 button{cursor:pointer;white-space:nowrap}button:hover:not(:disabled){background:#55309a}
 button:disabled{opacity:.4;cursor:default}
 button.main{background:#ffc83d;border-color:#ffc83d;color:#432b00;font-weight:700}button.main:hover:not(:disabled){background:#ffd970}
 #flag{background:#157a6c;border-color:#39c4ae;font-weight:700;touch-action:none}#flag.on{background:#39c4ae;color:#00261f}
 :focus-visible{outline:3px solid #7fe0ff;outline-offset:1px}
-select{max-width:260px}#title{width:200px;user-select:text}
+select{max-width:190px}#title{width:130px;user-select:text}
 label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .sp{flex:1}.sep{width:1px;height:24px;background:#54318a}
-#time{font-variant-numeric:tabular-nums;min-width:122px}
+#time{font-variant-numeric:tabular-nums;min-width:112px}
 #wrap{flex:1;min-height:300px;position:relative;background:#160b27}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#160b27;text-align:center}
@@ -35,14 +35,14 @@ dialog a{color:#7fe0ff}#exState{padding:6px 0;color:#ffe9a8}#exFiles code{displa
 </style></head><body>
 <header><h1>譜面エディタ</h1>
 <select id="song" aria-label="編集する曲"></select><button id="add">自分の曲を入れる</button>
-<label>曲名 <input type="text" id="title" maxlength="60" disabled></label><button id="del" disabled>下書きを消す</button>
+<label>曲名 <input type="text" id="title" maxlength="60" disabled></label><button id="del" disabled>下書きを消す</button><button id="rmv" disabled>ゲームから消す</button>
 <span class="sp"></span><button id="test0" disabled>最初から試しに遊ぶ</button><button id="test1" disabled>今の位置から遊ぶ</button><button id="export" class="main">公開する</button></header>
 <div class="bar"><button id="pp" disabled>▶ 再生</button><span id="time">0:00.0 / 0:00.0</span>
 <label>速さ <select id="rate"><option value="0.5">0.5倍</option><option value="0.75">0.75倍</option><option value="1" selected>1倍</option></select></label>
 <button id="flag" disabled>フラグ（スペース）</button><button id="gen" class="main" disabled>フラグから譜面を作る</button>
 <span class="sep"></span><button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="rm" disabled>選択を消す</button>
 <span class="sp"></span><label>曲の音 <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8" style="width:80px"></label>
-<label><input type="checkbox" id="guide" checked>音符の音も鳴らす</label>
+<label><input type="checkbox" id="guide" checked>音符の音</label>
 <button id="zo" aria-label="表示を縮める">−</button><button id="zi" aria-label="表示を広げる">＋</button></div>
 <div id="wrap"><canvas id="cv"></canvas><div id="empty"><h2 style="margin:0">曲をえらぶと編集できます</h2><p id="emsg">左上の一覧から今ある曲をえらぶか、自分のMP3を入れてください。<br>MP3をここにドラッグしても入れられます。</p><button id="add2" class="main">自分の曲を入れる</button></div></div>
 <footer><span><b>スペース</b> フラグ（長押しで長い音）</span><span><b>Enter</b> 再生・停止</span><span><b>ダブルクリック</b> 音符を足す</span><span><b>ドラッグ</b> 動かす・端で長さ変更・何もない所でまとめて選ぶ</span><span><b>右クリック / Delete</b> 消す</span><span><b>矢印</b> 少し動かす</span><span><b>ホイール</b> 横に送る</span><span id="saved"></span></footer>
@@ -55,6 +55,10 @@ dialog a{color:#7fe0ff}#exState{padding:6px 0;color:#ffe9a8}#exFiles code{displa
 <p><a id="exLink" target="_blank" rel="noopener">GitHubの画面が開かないときはここを押す</a></p>
 <p>公開した音源は、だれでもダウンロードできます。使ってよい曲だけを公開してください。</p>
 <button id="exClose">閉じる</button></dialog>
+<dialog id="rd"><h2>ゲームから消す</h2><div id="rdState" role="status"></div>
+<ol><li><button id="rdGo" class="main" disabled>消したあとの songs.js を保存してGitHubを開く</button></li>
+<li>保存した <code>songs.js</code> を、開いたGitHubの画面にドラッグして <b>Commit changes</b> を押します。数分後にゲームの一覧から消えます。（<a target="_blank" rel="noopener" id="rdUp">画面が開かないときはここ</a>）</li>
+<li id="rdMp3"></li></ol><button id="rdClose">やめる</button></dialog>
 <div id="play" class="hid"><div class="bar"><span>試しに遊んでいます（キャラをえらんでスタート）</span><button id="back" class="main">編集にもどる</button></div></div>
 <script src="music/songs.js"></script>
 <script>
@@ -70,7 +74,7 @@ let msgT;function say(s,ms){$('msg').textContent=s;$('msg').classList.remove('hi
 
 /* ---- 保存（譜面は localStorage、音源は IndexedDB） ---- */
 function drafts(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(KEY))try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.id&&Array.isArray(d.notes))o[d.id]=d}catch(e){}}}catch(e){}return o}
-const plain=c=>({id:c.id,key:c.key,revs:c.revs,title:c.title,file:c.file,dur:c.dur,notes:c.notes,flags:c.flags});
+const plain=c=>({id:c.id,key:c.key,revs:c.revs,pub:c.pub,title:c.title,file:c.file,dur:c.dur,notes:c.notes,flags:c.flags});
 function save(){if(!cur)return;cur.dirty=true;try{localStorage.setItem(KEY+cur.id,JSON.stringify(plain(cur)));$('saved').textContent='このブラウザに自動保存しました'}catch(e){$('saved').textContent='⚠ 自動保存できません。閉じる前に公開してください'}$('del').disabled=false;list()}
 let dbp;function db(){return dbp||(dbp=new Promise((ok,ng)=>{const q=indexedDB.open('tg_editor',1);q.onupgradeneeded=()=>q.result.createObjectStore('audio');q.onsuccess=()=>ok(q.result);q.onerror=()=>ng(q.error)}))}
 async function dbDo(mode,f){const d=await db();return new Promise((ok,ng)=>{const t=d.transaction('audio',mode),q=f(t.objectStore('audio'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ng(t.error)})}
@@ -86,7 +90,7 @@ o('','曲をえらぶ…');BASE.forEach(b=>o(b.id,(d[b.id]?d[b.id].title+'（編
 function newId(){const u=new Set([...BASE.map(b=>b.id),...Object.keys(drafts())]);let n=1;while(u.has('s'+n))n++;return's'+n}
 async function openSong(id){stop();const no=++loadNo,b=BASE.find(a=>a.id==id),d=drafts()[id],src=d||b;if(!src)return;
 const ob=a=>Array.isArray(a)?{t:a[0],d:a[1],p:a[2]}:{...a};
-cur={id,title:src.title,file:src.file||id+'.mp3',dur:src.dur,notes:src.notes.map(ob),flags:(src.flags||[]).map(ob),dirty:!!d,key:src.key||(b?undefined:newKey()),revs:d&&d.revs||(b?[hash(b)]:[])};
+cur={id,title:src.title,file:src.file||id+'.mp3',dur:src.dur,notes:src.notes.map(ob),flags:(src.flags||[]).map(ob),dirty:!!d,pub:!!b||!!(d&&d.pub),key:src.key||(b?undefined:newKey()),revs:d&&d.revs||(b?[hash(b)]:[])};
 blob=pcm=peaks=null;sel.clear();undo=[];redo=[];view=-50/pps;$('title').value=cur.title;$('title').disabled=false;$('del').disabled=!d;$('saved').textContent='';$('empty').classList.add('hid');list();ui();
 let bl=await getAudio(id);if(!bl&&b){try{const r=await fetch('music/'+cur.file);if(r.ok)bl=await r.blob()}catch(e){}}
 if(no!=loadNo)return;
@@ -193,7 +197,7 @@ const nx=Math.min(cur.dur,...arr.filter(a=>a.t>=t).map(a=>a.t));if(nx-t<MIN){say
 const scroll=v=>{view=clamp(v,-50/pps,Math.max(0,cur.dur-W/pps*.5))};
 cv.addEventListener('wheel',e=>{if(!cur)return;e.preventDefault();const[mx]=pos(e);if(e.ctrlKey){zoom(e.deltaY<0?1.15:1/1.15,mx)}else if(!drag)scroll(view+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)/pps)},{passive:false});
 function zoom(f,mx){if(!cur)return;const t=x2t(mx);pps=clamp(pps*f,30,600);scroll(t-mx/pps)}$('zi').onclick=()=>zoom(1.3,t2x(au.currentTime));$('zo').onclick=()=>zoom(1/1.3,t2x(au.currentTime));
-const busy=()=>!$('play').classList.contains('hid')||$('ex').open;
+const busy=()=>!$('play').classList.contains('hid')||$('ex').open||$('rd').open;
 addEventListener('keydown',e=>{if(busy()||e.target.id=='title'){if(e.key=='Enter'&&e.target.id=='title')e.target.blur();return}if(!cur)return;
 const k=e.key,c=e.ctrlKey||e.metaKey;
 if(e.code=='Space'){e.preventDefault();if(!e.repeat)startPress()}
@@ -208,7 +212,7 @@ addEventListener('keyup',e=>{if(e.code=='Space'){if(e.target.id!='title'&&!busy(
 /* ボタンを押したあと、スペースがボタンではなくフラグになるようにする */
 document.addEventListener('click',e=>{const b=e.target.closest('button,input[type=checkbox]');if(b&&!busy()&&e.detail)b.blur()});$('rate').addEventListener('change',e=>e.target.blur());$('song').addEventListener('change',e=>e.target.blur());
 
-function ui(){const c=!!cur,ready=c&&!!au.src;$('pp').disabled=!ready;$('pp').textContent=au.paused?'▶ 再生':'■ 停止';$('flag').disabled=!ready;$('gen').disabled=!c||!cur.flags.length;$('undo').disabled=!undo.length||!c;$('redo').disabled=!redo.length||!c;$('rm').disabled=!sel.size;$('test0').disabled=$('test1').disabled=!c||!blob||!cur.notes.length}
+function ui(){const c=!!cur,ready=c&&!!au.src;$('pp').disabled=!ready;$('pp').textContent=au.paused?'▶ 再生':'■ 停止';$('flag').disabled=!ready;$('gen').disabled=!c||!cur.flags.length;$('rmv').disabled=!c||!BASE.some(b=>b.id==cur.id);$('undo').disabled=!undo.length||!c;$('redo').disabled=!redo.length||!c;$('rm').disabled=!sel.size;$('test0').disabled=$('test1').disabled=!c||!blob||!cur.notes.length}
 const fmt=t=>Math.floor(t/60)+':'+(t%60<9.95?'0':'')+(t%60).toFixed(1),NN=['ド','','レ','','ミ','ファ','','ソ','','ラ','','シ'];
 function bx(a,b,w,h,r){x.beginPath();x.roundRect(a,b,Math.max(w,2),h,Math.min(r,w/2,h/2));}
 function draw(){requestAnimationFrame(draw);if(!cur||!W)return;const t=au.currentTime||0,pl=!au.paused;$('time').textContent=fmt(t)+' / '+fmt(cur.dur);
@@ -241,13 +245,13 @@ const exSay=(t,w)=>{$('exState').textContent=t;$('exState').className=w?'warn':'
 async function prepare(){const no=++planNo;plan=null;$('exGo').disabled=true;$('exList').innerHTML='';$('exFiles').textContent='';exSay('公開中の最新の曲一覧を確認しています…');let L;
 try{L=await latest()}catch(e){if(no==planNo)exSay('公開中の曲一覧を読めませんでした。ほかの人の曲を消さないように止めています。ネットにつながっているか確かめて、少し待ってからもう一度開いてください。（'+e.message+'）',true);return}
 const used=new Set([...L.songs.map(a=>a.id),...L.names.map(n=>n.replace(/\.[^.]+$/,''))]),ds=allDrafts(),mine=new Set(ds.map(a=>a.id)),items=[];
-for(const a of ds){const m=L.songs.find(o=>o.id==a.id),own=m?(m.key||'')==(a.key||''):BASE.some(b=>b.id==a.id&&(b.key||'')==(a.key||''));let id=a.id,file=a.file;
+for(const a of ds){const m=L.songs.find(o=>o.id==a.id),gone=!m&&!!a.pub&&!L.first,own=m?(m.key||'')==(a.key||''):gone||BASE.some(b=>b.id==a.id&&(b.key||'')==(a.key||''));let id=a.id,file=a.file;
 if(!own&&used.has(id)){let n=1;while(used.has('s'+n)||mine.has('s'+n))n++;id='s'+n;file=id+a.file.slice(a.file.lastIndexOf('.'))}used.add(id);
 const h=hash(a),clash=own&&m&&hash(m)!=h&&!(a.revs||[]).includes(hash(m)),need=!L.names.includes(file),au=need?await audioOf(a):null;
-items.push({a,id,file,h,clash,need,au,done:own&&m&&hash(m)==h&&!need})}
+items.push({a,id,file,h,clash,gone,need,au,done:own&&m&&hash(m)==h&&!need})}
 if(no!=planNo)return;plan={L,items,at:Date.now()};
 for(const t of items){const l=document.createElement('label'),c=document.createElement('input'),w=document.createElement('span');c.type='checkbox';t.c=c;const bad=!t.a.notes.length?'音符がまだありません':t.need&&!t.au?'音源がこのブラウザにありません。曲を開いて音源をえらび直してください':t.au&&t.au.size>25e6?'音源が25MBを超えているので、GitHubの画面から上げられません':'';
-c.disabled=!!bad||t.done;c.checked=!bad&&!t.done&&!t.clash;c.onchange=files;w.className='warn';w.textContent=bad?' ※'+bad:t.clash?' ※ほかの人もこの譜面を変えています。チェックすると、その変更を上書きします':t.a.flags&&t.a.flags.length?' ※まだ譜面にしていないフラグが'+t.a.flags.length+'個あります':'';
+c.disabled=!!bad||t.done;c.checked=!bad&&!t.done&&!t.clash&&!t.gone;c.onchange=files;w.className='warn';w.textContent=bad?' ※'+bad:t.gone?' ※ゲームから消された曲です。チェックすると、もう一度追加します':t.clash?' ※ほかの人もこの譜面を変えています。チェックすると、その変更を上書きします':t.a.flags&&t.a.flags.length?' ※まだ譜面にしていないフラグが'+t.a.flags.length+'個あります':'';
 l.append(c,' '+t.a.title+(t.done?'（公開ずみ）':'（音符'+t.a.notes.length+'個）'),w);$('exList').append(l)}
 exSay(L.first?'GitHubに songs.js がまだありません。はじめての公開なので、先に新しい index.html をGitHubに上げてください。上げないと、追加した曲がゲームに出ません。':items.length?'公開する曲をえらんでください。ほかの曲はそのまま残ります。':'編集した曲がまだありません。曲を作ってから開いてください。',L.first);files()}
 const chosen=()=>plan?plan.items.filter(t=>t.c.checked):[];
@@ -259,17 +263,35 @@ async function folder(){let h=null;try{h=await dbDo('readonly',s=>s.get('#folder
 if(h)try{if(await h.requestPermission({mode:'readwrite'})=='granted'){for await(const k of h.keys())break;return h}}catch(e){}
 h=await showDirectoryPicker({id:'tgmusic',mode:'readwrite'});dbDo('readwrite',s=>s.put(h,'#folder')).catch(()=>{});return h}
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const songsFile=l=>new Blob(['/* 曲と譜面のデータ。editor.html の「公開する」で作り直せます。 notes は [始まる秒, 長さの秒, 音の高さ] */\nwindow.SONGS_DATA=[\n'+l.map(a=>JSON.stringify(a)).join(',\n')+'\n];\n'],{type:'text/javascript'});
+async function writeOut(dir,out){for(const[b,n]of out){if(dir){const w=await(await dir.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close()}else dl(b,n)}}
 $('exLink').href=UP;const canDir='showDirectoryPicker'in window;
 $('exHow').textContent=canDir?'最初に保存先のフォルダを聞かれます。手元のゲームの music フォルダか、新しく作ったフォルダをえらんでください。次からは同じ場所に上書きします。':'ファイルはダウンロードされます。名前が songs (1).js のようになったら、songs.js に直してから上げてください。';
 $('exGo').onclick=async()=>{const c=chosen();if(!c.length)return;if(Date.now()-plan.at>120000){await prepare();if(plan)exSay('時間がたったので、最新の一覧を確認し直しました。もう一度えらんで押してください。');return}
 $('exGo').disabled=true;const P=plan;try{const dir=canDir?await folder():null;for(const t of c)await renumber(t);
 const m=new Map(P.L.songs.map(o=>[o.id,o]));c.forEach(t=>m.set(t.id,{id:t.id,...(t.a.key?{key:t.a.key}:{}),title:t.a.title,dur:t.a.dur,file:t.file,notes:pack(t.a.notes.map(n=>({...n})))}));
-const out=c.filter(t=>t.need).map(t=>[t.au,t.file]);out.push([new Blob(['/* 曲と譜面のデータ。editor.html の「公開する」で作り直せます。 notes は [始まる秒, 長さの秒, 音の高さ] */\nwindow.SONGS_DATA=[\n'+[...m.values()].map(a=>JSON.stringify(a)).join(',\n')+'\n];\n'],{type:'text/javascript'}),'songs.js']);
-for(const[b,n]of out){if(dir){const w=await(await dir.getFileHandle(n,{create:true})).createWritable();await w.write(b);await w.close()}else dl(b,n)}
+const out=c.filter(t=>t.need).map(t=>[t.au,t.file]);out.push([songsFile([...m.values()]),'songs.js']);await writeOut(dir,out);
 for(const t of c){t.a.revs=[...(t.a.revs||[]),t.h].slice(-20);if(cur&&cur.id==t.id)cur.revs=t.a.revs;try{localStorage.setItem(KEY+t.id,JSON.stringify(t.a))}catch(e){}}
 list();files();const g=window.open(UP,'_blank');if(g)g.opener=null;exSay((dir?'「'+dir.name+'」フォルダに保存しました。':'ダウンロードしました。')+(g?'':'下の青い文字からGitHubの画面を開いてください。')+' まだ公開は終わっていません。2と3を続けてください。')}
 catch(e){if(e.name=='AbortError')exSay('保存先がえらばれなかったので、中止しました。');else{console.error(e);exSay('保存できませんでした：'+e.message,true)}$('exGo').disabled=false}};
 $('export').onclick=()=>{stop();$('ex').showModal();prepare()};
 $('exClose').onclick=()=>{planNo++;$('ex').close()};
+
+/* ---- 公開中の曲をゲームから消す（音源ファイルはGitHubの画面で消してもらう） ---- */
+let kill=null,killNo=0;const rdSay=(t,w)=>{$('rdState').textContent=t;$('rdState').className=w?'warn':''};
+async function prepKill(b){const no=++killNo;kill=null;$('rdGo').disabled=true;$('rdMp3').textContent='';$('rdClose').textContent='やめる';rdSay('公開中の最新の曲一覧を確認しています…');let L;
+try{L=await latest()}catch(e){if(no==killNo)rdSay('公開中の曲一覧を読めませんでした。ほかの人の曲を消さないように止めています。少し待ってからもう一度開いてください。（'+e.message+'）',true);return}
+if(no!=killNo)return;const m=L.songs.find(a=>a.id==b.id&&(a.key||'')==(b.key||''));
+if(L.first){rdSay('GitHubに songs.js がまだないので、消せません。',true);return}
+if(!m){rdSay('「'+b.title+'」は、もうゲームから消えています。');mp3Link(L,b);return}
+if(L.songs.length<2){rdSay('最後の1曲は消せません。先にほかの曲を追加してください。',true);return}
+kill={L,m,b,at:Date.now()};rdSay('「'+m.title+'」を、みんなのゲームから消します。ほかの'+(L.songs.length-1)+'曲はそのまま残ります。');mp3Link(L,m);$('rdGo').disabled=false}
+function mp3Link(L,m){const e=$('rdMp3');if(L.songs.some(o=>o!==m&&(o.file||o.id+'.mp3')==m.file)){e.textContent='この番号の音源は、今は別の曲が使っています。音源は消さないでください。';return}if(!L.names.includes(m.file)){e.textContent='音源ファイルはGitHubにないので、ほかにすることはありません。';return}
+const a=document.createElement('a');a.href='https://github.com/'+OWNER+'/'+REPO+'/delete/main/music/'+encodeURIComponent(m.file);a.target='_blank';a.rel='noopener';a.textContent='音源 '+m.file+' を消す画面を開く';e.append('2が終わったら、音源も消せます：',a,'（開いた画面で Commit changes を押します。消さないと、音源はダウンロードできるまま残ります）')}
+$('rdUp').href=UP;$('rmv').onclick=()=>{const b=cur&&BASE.find(a=>a.id==cur.id);if(!b)return;stop();$('rd').showModal();prepKill(b)};
+$('rdGo').onclick=async()=>{const k=kill;if(!k)return;if(Date.now()-k.at>120000){await prepKill(k.b);return}$('rdGo').disabled=true;
+try{const dir=canDir?await folder():null;await writeOut(dir,[[songsFile(k.L.songs.filter(a=>a!==k.m)),'songs.js']]);const g=window.open(UP,'_blank');if(g)g.opener=null;$('rdClose').textContent='閉じる';rdSay((dir?'「'+dir.name+'」フォルダに songs.js を保存しました。':'songs.js をダウンロードしました。名前が songs (1).js なら songs.js に直してください。')+' まだ消えていません。2を続けてください。')}
+catch(e){rdSay(e.name=='AbortError'?'保存先がえらばれなかったので、中止しました。':'保存できませんでした：'+e.message,e.name!='AbortError')}$('rdGo').disabled=false};
+$('rdClose').onclick=()=>$('rd').close();$('rd').onclose=()=>{killNo++;kill=null};
 list();ui();draw();
 </script></body></html>
