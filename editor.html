@@ -40,13 +40,13 @@ dialog a{color:#7fe0ff}#exState{padding:6px 0;color:#ffe9a8}#exFiles code{displa
 <div class="bar"><button id="pp" disabled>▶ 再生</button><span id="time">0:00.0 / 0:00.0</span>
 <label>速さ <select id="rate"><option value="0.5">0.5倍</option><option value="0.75">0.75倍</option><option value="1" selected>1倍</option></select></label>
 <button id="flag" disabled>フラグ（スペース）</button><button id="gen" class="main" disabled>フラグから譜面を作る</button><button id="tune" disabled>高さを自動で合わせる</button><button id="cand" disabled>次の候補（C）</button>
-<span class="sep"></span><button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="rm" disabled>選択を消す</button>
+<span class="sep"></span><button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="copy" disabled>コピー</button><button id="paste" disabled>貼り付け</button><button id="rm" disabled>選択を消す</button>
 <span class="sp"></span><label>曲の音 <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8" style="width:80px"></label>
 <label><input type="checkbox" id="guide" checked>音符の音</label>
 <label><input type="checkbox" id="band" checked>高さの帯</label>
 <button id="zo" aria-label="表示を縮める">−</button><button id="zi" aria-label="表示を広げる">＋</button></div>
 <div id="wrap"><canvas id="cv"></canvas><div id="empty"><h2 style="margin:0">曲をえらぶと編集できます</h2><p id="emsg">左上の一覧から今ある曲をえらぶか、自分のMP3を入れてください。<br>MP3をここにドラッグしても入れられます。</p><button id="add2" class="main">自分の曲を入れる</button></div></div>
-<footer><span><b>スペース</b> フラグ（長押しで長い音）</span><span><b>Enter</b> 再生・停止</span><span><b>ダブルクリック</b> 音符を足す</span><span><b>ドラッグ</b> 動かす・端で長さ変更・何もない所でまとめて選ぶ</span><span><b>右クリック / Delete</b> 消す</span><span><b>矢印</b> 少し動かす</span><span><b>C</b> 次の候補の高さ</span><span><b>ホイール</b> 横に送る</span><span id="saved"></span></footer>
+<footer><span><b>スペース</b> フラグ（長押しで長い音）</span><span><b>Enter</b> 再生・停止</span><span><b>ダブルクリック</b> 音符を足す</span><span><b>ドラッグ</b> 動かす・端で長さ変更・何もない所でまとめて選ぶ</span><span><b>右クリック / Delete</b> 消す</span><span><b>矢印</b> 少し動かす</span><span><b>C</b> 次の候補の高さ</span><span><b>Ctrl + C / X / V</b> コピー・切り取り・貼り付け</span><span><b>Ctrl + D</b> すぐ後ろにくり返す</span><span><b>ホイール</b> 横に送る</span><span id="saved"></span></footer>
 <div id="msg" class="hid" role="status"></div>
 <input type="file" id="file" accept="audio/*,.mp3" class="hid">
 <dialog id="ex"><h2>公開する</h2><div id="exState" role="status"></div><div id="exList"></div>
@@ -134,6 +134,21 @@ function commit(before){const a=snap();if(a===before)return;undo.push(before);if
 function back(a,b){if(!a.length||drag||press)return;b.push(snap());[cur.notes,cur.flags]=JSON.parse(a.pop());sel.clear();save();ui()}
 $('undo').onclick=()=>back(undo,redo);$('redo').onclick=()=>back(redo,undo);
 function removeSel(){if(!cur||!sel.size||drag)return;const b=snap();cur.notes=cur.notes.filter(n=>!sel.has(n));cur.flags=cur.flags.filter(n=>!sel.has(n));sel.clear();commit(b)}$('rm').onclick=removeSel;
+
+/* ---- コピーと貼り付け（音符の間隔・長さ・高さをそのまま写す。曲を切りかえても残る） ---- */
+let clip=null;
+function grab(){if(!cur||drag)return null;const n=cur.notes.filter(a=>sel.has(a));if(!n.length){say(sel.size?'コピーできるのは音符だけです。先にフラグから譜面を作ってください':'コピーしたい音符を先に選んでください（何もない所からドラッグで囲めます）');return null}
+const t0=n[0].t;return{t0,end:Math.max(...n.map(a=>a.t+a.d)),items:n.map(a=>({o:r3(a.t-t0),d:a.d,p:a.p}))}}
+function copySel(){const c=grab();if(!c)return false;clip=c;ui();say('音符'+c.items.length+'個をコピーしました。貼りたい所に赤い線を動かして Ctrl + V を押します',5000);return true}
+function cutSel(){if(copySel()){const n=clip.items.length;const b=snap();cur.notes=cur.notes.filter(a=>!sel.has(a));sel.clear();commit(b);say('音符'+n+'個を切り取りました')}}
+function put(c,at,done){if(!cur||drag)return;const t0=r3(pcm?onset(at):at),b=snap(),add=c.items.map(i=>{const t=r3(t0+i.o);return{t,d:r3(Math.min(i.d,cur.dur-t)),p:i.p}}).filter(a=>a.d>=MIN);
+if(!add.length){say('曲の終わりなので、貼り付けられません');return}
+const old=cur.notes;add.forEach(a=>{putOver(old,a);old.splice(old.indexOf(a),1)});cur.notes=old.concat(add);sel=new Set(add);commit(b);
+const e=add[add.length-1];if(au.paused&&(t2x(add[0].t)<50||t2x(e.t+e.d)>W))scroll(add[0].t-80/pps);
+const cut=c.items.length-add.length;say('音符'+add.length+'個を'+done+(cut?'（曲の終わりをこえる'+cut+'個は入れていません）':''))}
+function paste(){if(!clip){say('先に音符を選んで Ctrl + C でコピーしてください');return}put(clip,au.currentTime||0,'貼り付けました')}
+function dup(){const c=grab();if(c)put(c,c.end,'すぐ後ろに増やしました')}
+$('copy').onclick=copySel;$('paste').onclick=paste;
 
 /* ---- 再生 ---- */
 function stop(){au.pause();endPress()}
@@ -246,6 +261,7 @@ else if(k=='Enter'){if(e.target.tagName=='BUTTON'&&e.target.id!='pp')return;e.pr
 else if(c&&k.toLowerCase()=='z'){e.preventDefault();e.shiftKey?back(redo,undo):back(undo,redo)}
 else if(c&&k.toLowerCase()=='y'){e.preventDefault();back(redo,undo)}
 else if(c&&k.toLowerCase()=='a'){e.preventDefault();sel=new Set(cur.notes);ui()}
+else if(c&&!e.shiftKey&&!e.altKey&&['KeyC','KeyX','KeyV','KeyD'].includes(e.code)){e.preventDefault();if(!e.repeat)({KeyC:copySel,KeyX:cutSel,KeyV:paste,KeyD:dup})[e.code]()}
 else if(!c&&!e.altKey&&e.code=='KeyC'){e.preventDefault();nextCand()}
 else if(k=='Delete'||k=='Backspace'){e.preventDefault();removeSel()}
 else if(k.startsWith('Arrow')&&e.target.tagName!='SELECT'&&e.target.tagName!='INPUT'&&!drag){e.preventDefault();const dx=k=='ArrowLeft'?-1:k=='ArrowRight'?1:0,dy=k=='ArrowUp'?1:k=='ArrowDown'?-1:0;
@@ -254,7 +270,7 @@ addEventListener('keyup',e=>{if(e.code=='Space'){if(e.target.id!='title'&&!busy(
 /* ボタンを押したあと、スペースがボタンではなくフラグになるようにする */
 document.addEventListener('click',e=>{const b=e.target.closest('button,input[type=checkbox]');if(b&&!busy()&&e.detail)b.blur()});$('rate').addEventListener('change',e=>e.target.blur());$('song').addEventListener('change',e=>e.target.blur());
 
-function ui(){const c=!!cur,ready=c&&!!au.src;$('pp').disabled=!ready;$('pp').textContent=au.paused?'▶ 再生':'■ 停止';$('flag').disabled=!ready;$('gen').disabled=!c||!cur.flags.length;$('rmv').disabled=!c||!BASE.some(b=>b.id==cur.id);$('undo').disabled=!undo.length||!c;$('redo').disabled=!redo.length||!c;$('rm').disabled=!sel.size;$('tune').disabled=!c||!cur.notes.length;$('cand').disabled=!c||!cur.notes.some(n=>sel.has(n));$('test0').disabled=$('test1').disabled=!c||!blob||!cur.notes.length}
+function ui(){const c=!!cur,ready=c&&!!au.src;$('pp').disabled=!ready;$('pp').textContent=au.paused?'▶ 再生':'■ 停止';$('flag').disabled=!ready;$('gen').disabled=!c||!cur.flags.length;$('rmv').disabled=!c||!BASE.some(b=>b.id==cur.id);$('undo').disabled=!undo.length||!c;$('redo').disabled=!redo.length||!c;$('rm').disabled=!sel.size;$('tune').disabled=!c||!cur.notes.length;$('cand').disabled=$('copy').disabled=!c||!cur.notes.some(n=>sel.has(n));$('paste').disabled=!c||!clip;$('test0').disabled=$('test1').disabled=!c||!blob||!cur.notes.length}
 const fmt=t=>Math.floor(t/60)+':'+(t%60<9.95?'0':'')+(t%60).toFixed(1),NN=['ド','','レ','','ミ','ファ','','ソ','','ラ','','シ'];
 function bx(a,b,w,h,r){x.beginPath();x.roundRect(a,b,Math.max(w,2),h,Math.min(r,w/2,h/2));}
 function draw(){requestAnimationFrame(draw);if(!cur||!W)return;const t=au.currentTime||0,pl=!au.paused;$('time').textContent=fmt(t)+' / '+fmt(cur.dur);
